@@ -96,6 +96,23 @@ The cached JWKS is what signature verification is performed against, so anything
 that cache can influence which tokens are accepted. Back it with a store your application trusts to
 the same degree it trusts its own session storage.
 
+Token issuer
+------------
+A token is only accepted if its `iss` claim is the AWS client's endpoint followed by the pool id. That
+is right for Cognito itself, and for local stand-ins that issue tokens under their own address, such as
+[cognito-local](https://github.com/jagregory/cognito-local).
+
+If yours is called on one address but issues tokens under another, set the issuer to expect. [AWS
+Emulator](https://github.com/aws/aws-emulator), for example, listens on `https://127.0.0.1:9297` but
+issues tokens under Cognito's real address:
+
+```php
+$client->setIssuer("https://cognito-idp.eu-west-2.amazonaws.com/$poolId");
+```
+
+It replaces the default, so only that issuer is accepted. The signing keys are still downloaded from
+the endpoint.
+
 Contributing
 ------------
 Please refer to our [Contribution Guide](/CONTRIBUTING.md) and [Contributor Code of Conduct](/CODE_OF_CONDUCT.md).

@@ -60,6 +60,8 @@ class Client implements OAuthClientInterface
 
     protected bool $cacheRateLimit = true;
 
+    protected ?string $issuer = null;
+
     public function __construct(
         protected CognitoIdentityProviderClient $cognitoClient,
         protected string $clientId,
@@ -320,8 +322,7 @@ class Client implements OAuthClientInterface
             throw new InvalidTokenException('"token_use" invalid');
         }
 
-        $expectedIss = sprintf('%s/%s', $this->cognitoClient->getEndpoint(), $this->poolId);
-        if (!isset($tokenClaims['iss']) || $tokenClaims['iss'] !== $expectedIss) {
+        if (!isset($tokenClaims['iss']) || $tokenClaims['iss'] !== $this->getIssuer()) {
             throw new InvalidTokenException('"iss" invalid');
         }
 
@@ -451,6 +452,25 @@ class Client implements OAuthClientInterface
     ): void {
         $this->cacheExpiresAfter = $expiresAfter;
         $this->cacheRateLimit = $rateLimit;
+    }
+
+    /**
+     * Set the only "iss" claim to accept, for when tokens aren't issued under the endpoint the
+     * AWS client calls. The signing keys still come from that endpoint.
+     *
+     * @param string|null $issuer the whole claim, pool id included. Null restores the default.
+     */
+    public function setIssuer(?string $issuer): void
+    {
+        $this->issuer = $issuer;
+    }
+
+    /**
+     * The "iss" claim a token must carry: by default the AWS client's endpoint, then the pool id.
+     */
+    public function getIssuer(): string
+    {
+        return $this->issuer ?? sprintf('%s/%s', $this->cognitoClient->getEndpoint(), $this->poolId);
     }
 
     /**

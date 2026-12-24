@@ -114,6 +114,19 @@ class JwksCacheIsConfigurableTest extends TestCase
         $this->assertCount(15, $this->requests);
     }
 
+    public function testTheJwksComesFromTheEndpointWhateverTheIssuer(): void
+    {
+        $client = $this->makeClient();
+        $client->setIssuer('https://issuer.example.org/POOL_ID');
+
+        $client->getJwtWebKeys();
+
+        $this->assertSame(
+            'https://cognito-idp.eu-west-2.amazonaws.com/POOL_ID/.well-known/jwks.json',
+            (string) $this->requests[0]['request']->getUri()
+        );
+    }
+
     protected function makeClient(?CacheItemPoolInterface $cache = null): Client
     {
         $cognitoIdentityProviderMock = $this->createMock(CognitoIdentityProviderClient::class);

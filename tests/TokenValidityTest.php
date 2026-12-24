@@ -26,6 +26,8 @@ class TokenValidityTest extends TestCase
 
     protected const POOL_ID = 'POOL_ID';
 
+    protected const OTHER_ISSUER = 'https://issuer.example.org/POOL_ID';
+
     /**
      * Signing key material is generated per run rather than committed. These tests need a private
      * key to mint tokens with and the matching public key to verify them against, and a real key
@@ -124,6 +126,44 @@ class TokenValidityTest extends TestCase
         $this->client->decodeToken($encoded);
     }
 
+    public function testTheIssuerDefaultsToTheEndpointAndPool(): void
+    {
+        $this->assertSame($this->issuer(), $this->client->getIssuer());
+    }
+
+    public function testWillDecodeJwtFromTheConfiguredIssuer(): void
+    {
+        $this->client->setIssuer(static::OTHER_ISSUER);
+
+        $payload = $this->payloadFrom(static::OTHER_ISSUER);
+
+        $this->assertEquals($payload, $this->client->decodeToken($this->encode($payload)));
+        $this->assertSame(static::OTHER_ISSUER, $this->client->getIssuer());
+    }
+
+    /**
+     * Setting an issuer replaces the default rather than adding to it.
+     */
+    public function testDecodeWillThrowExceptionForTheDefaultIssuerWhenAnotherIsConfigured(): void
+    {
+        $this->client->setIssuer(static::OTHER_ISSUER);
+
+        $this->expectException(InvalidTokenException::class);
+        $this->expectExceptionMessage('"iss" invalid');
+
+        $this->client->decodeToken($this->encode($this->payloadFrom($this->issuer())));
+    }
+
+    public function testANullIssuerRestoresTheDefault(): void
+    {
+        $this->client->setIssuer(static::OTHER_ISSUER);
+        $this->client->setIssuer(null);
+
+        $payload = $this->payloadFrom($this->issuer());
+
+        $this->assertEquals($payload, $this->client->decodeToken($this->encode($payload)));
+    }
+
     public function testDecodeWillThrowExceptionWhenUnexpectedTokenUse(): void
     {
         $payload = [
@@ -176,6 +216,26 @@ class TokenValidityTest extends TestCase
         $this->expectExceptionMessage($exceptionMessage);
 
         $this->client->decodeToken('');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function payloadFrom(string $issuer): array
+    {
+        return [
+            'aud' => 'CLIENT_ID',
+            'iss' => $issuer,
+            'token_use' => 'id',
+        ];
+    }
+
+    /**
+     * @param array<string, string> $payload
+     */
+    protected function encode(array $payload): string
+    {
+        return JWT::encode($payload, static::$privateKey, 'RS256', static::KID);
     }
 
     protected function issuer(): string
